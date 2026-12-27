@@ -26,10 +26,14 @@ public sealed class RepoAnalyzer : IRepoAnalyzer
 
         // Get the branch to analyze
         var branch = GetBranch(repo, options.Branch);
-        var commits = ExtractCommits(repo, branch, options);
+        // Pin history and its provenance to the same revision, even when a different
+        // branch is checked out or the selection excludes the tip.
+        var tip = branch.Tip ?? throw new InvalidOperationException(
+            $"Branch '{options.Branch}' has no commits yet.");
+        var commits = ExtractCommits(repo, tip, options);
 
         // Aggregate metrics
-        return AggregateMetrics(repoPath, options.Branch, repo.Head.Tip.Sha, commits);
+        return AggregateMetrics(repoPath, options.Branch, tip.Sha, commits);
     }
 
     private static Branch GetBranch(Repository repo, string branchName)
@@ -48,12 +52,12 @@ public sealed class RepoAnalyzer : IRepoAnalyzer
         return branch;
     }
 
-    private static List<CommitInfo> ExtractCommits(Repository repo, Branch branch, RepoAnalysisOptions options)
+    private static List<CommitInfo> ExtractCommits(Repository repo, Commit tip, RepoAnalysisOptions options)
     {
         var commits = new List<CommitInfo>();
         var filter = new CommitFilter
         {
-            IncludeReachableFrom = branch,
+            IncludeReachableFrom = tip,
             SortBy = CommitSortStrategies.Time | CommitSortStrategies.Reverse
         };
 
