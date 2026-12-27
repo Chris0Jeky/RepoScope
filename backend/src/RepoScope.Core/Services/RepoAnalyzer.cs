@@ -51,10 +51,21 @@ public sealed class RepoAnalyzer : IRepoAnalyzer
     private static List<CommitInfo> ExtractCommits(Repository repo, Branch branch, RepoAnalysisOptions options)
     {
         var commits = new List<CommitInfo>();
+        // Only bound the walk after date filters. Preserve the historic unbounded ordering.
+        if (options.MaxCommits is <= 0)
+        {
+            return commits;
+        }
+
+        var bounded = options.MaxCommits.HasValue;
         var filter = new CommitFilter
         {
             IncludeReachableFrom = branch,
-            SortBy = CommitSortStrategies.Time | CommitSortStrategies.Reverse
+            // In a bounded traversal, never choose an ancestor before a child,
+            // even when timestamps are equal or clocks run backwards.
+            SortBy = bounded
+                ? CommitSortStrategies.Topological | CommitSortStrategies.Time
+                : CommitSortStrategies.Time | CommitSortStrategies.Reverse
         };
 
         foreach (var commit in repo.Commits.QueryBy(filter))
@@ -70,12 +81,6 @@ public sealed class RepoAnalyzer : IRepoAnalyzer
                 continue;
             }
 
-            // Apply max commits limit
-            if (options.MaxCommits.HasValue && commits.Count >= options.MaxCommits.Value)
-            {
-                break;
-            }
-
             var commitInfo = new CommitInfo
             {
                 Id = commit.Sha,
@@ -87,6 +92,16 @@ public sealed class RepoAnalyzer : IRepoAnalyzer
             };
 
             commits.Add(commitInfo);
+            if (commits.Count == options.MaxCommits)
+            {
+                break;
+            }
+        }
+
+        // Aggregate the retained window from oldest to newest, as for an unbounded walk.
+        if (bounded)
+        {
+            commits.Reverse();
         }
 
         return commits;
