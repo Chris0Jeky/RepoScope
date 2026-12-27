@@ -26,10 +26,14 @@ public sealed class RepoAnalyzer : IRepoAnalyzer
 
         // Get the branch to analyze
         var branch = GetBranch(repo, options.Branch);
-        var commits = ExtractCommits(repo, branch, options);
+        // Pin history and its provenance to the same revision, even when a different
+        // branch is checked out or the selection excludes the tip.
+        var tip = branch.Tip ?? throw new InvalidOperationException(
+            $"Branch '{options.Branch}' has no commits yet.");
+        var commits = ExtractCommits(repo, tip, options);
 
         // Aggregate metrics
-        return AggregateMetrics(repoPath, options.Branch, repo.Head.Tip.Sha, commits);
+        return AggregateMetrics(repoPath, options.Branch, tip.Sha, commits);
     }
 
     private static Branch GetBranch(Repository repo, string branchName)
@@ -48,13 +52,24 @@ public sealed class RepoAnalyzer : IRepoAnalyzer
         return branch;
     }
 
-    private static List<CommitInfo> ExtractCommits(Repository repo, Branch branch, RepoAnalysisOptions options)
+    private static List<CommitInfo> ExtractCommits(Repository repo, Commit tip, RepoAnalysisOptions options)
     {
         var commits = new List<CommitInfo>();
+        // Only bound the walk after date filters. Preserve the historic unbounded ordering.
+        if (options.MaxCommits is <= 0)
+        {
+            return commits;
+        }
+
+        var bounded = options.MaxCommits.HasValue;
         var filter = new CommitFilter
         {
-            IncludeReachableFrom = branch,
-            SortBy = CommitSortStrategies.Time | CommitSortStrategies.Reverse
+            IncludeReachableFrom = tip,
+            // In a bounded traversal, never choose an ancestor before a child,
+            // even when timestamps are equal or clocks run backwards.
+            SortBy = bounded
+                ? CommitSortStrategies.Topological | CommitSortStrategies.Time
+                : CommitSortStrategies.Time | CommitSortStrategies.Reverse
         };
 
         foreach (var commit in repo.Commits.QueryBy(filter))
@@ -70,12 +85,6 @@ public sealed class RepoAnalyzer : IRepoAnalyzer
                 continue;
             }
 
-            // Apply max commits limit
-            if (options.MaxCommits.HasValue && commits.Count >= options.MaxCommits.Value)
-            {
-                break;
-            }
-
             var commitInfo = new CommitInfo
             {
                 Id = commit.Sha,
@@ -87,6 +96,16 @@ public sealed class RepoAnalyzer : IRepoAnalyzer
             };
 
             commits.Add(commitInfo);
+            if (commits.Count == options.MaxCommits)
+            {
+                break;
+            }
+        }
+
+        // Aggregate the retained window from oldest to newest, as for an unbounded walk.
+        if (bounded)
+        {
+            commits.Reverse();
         }
 
         return commits;
@@ -94,27 +113,19 @@ public sealed class RepoAnalyzer : IRepoAnalyzer
 
     private static List<FileChangeInfo> ExtractFileChanges(Repository repo, Commit commit)
     {
-        var fileChanges = new List<FileChangeInfo>();
-
-        // Compare with first parent (or empty tree if this is the first commit)
+        // A Patch already contains the changed paths and their individual line counts.
+        // Compute it once for this first-parent comparison, including root commits.
         var parent = commit.Parents.FirstOrDefault();
-        var changes = parent != null
-            ? repo.Diff.Compare<TreeChanges>(parent.Tree, commit.Tree)
-            : repo.Diff.Compare<TreeChanges>(null, commit.Tree);
-
-        foreach (var change in changes)
+        using var patch = repo.Diff.Compare<Patch>(parent?.Tree, commit.Tree);
+        var fileChanges = new List<FileChangeInfo>();
+        foreach (var entry in patch)
         {
-            var patch = repo.Diff.Compare<Patch>(parent?.Tree, commit.Tree);
-            var filePatch = patch[change.Path];
-
-            var fileChange = new FileChangeInfo
+            fileChanges.Add(new FileChangeInfo
             {
-                Path = change.Path,
-                LinesAdded = filePatch?.LinesAdded ?? 0,
-                LinesDeleted = filePatch?.LinesDeleted ?? 0
-            };
-
-            fileChanges.Add(fileChange);
+                Path = entry.Path,
+                LinesAdded = entry.LinesAdded,
+                LinesDeleted = entry.LinesDeleted
+            });
         }
 
         return fileChanges;

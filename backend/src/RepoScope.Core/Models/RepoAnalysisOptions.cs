@@ -21,7 +21,7 @@ public sealed class RepoAnalysisOptions
     public DateTimeOffset? Until { get; init; }
 
     /// <summary>
-    /// Maximum number of commits to analyze.
+    /// Limit to the newest matching commits in the selected branch history.
     /// </summary>
     public int? MaxCommits { get; init; }
 

@@ -16,7 +16,7 @@ public sealed class RepoMetrics
     public string? Branch { get; init; }
 
     /// <summary>
-    /// SHA of the HEAD commit at analysis time.
+    /// SHA of the selected branch tip at analysis time, independent of history filters.
     /// </summary>
     public string HeadCommitId { get; init; } = default!;
 
