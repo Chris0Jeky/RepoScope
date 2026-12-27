@@ -61,3 +61,19 @@ The backend follows a clean architecture:
 ## Development
 
 Requires .NET 8 SDK. Follow standard .NET coding conventions.
+
+### Qualify large commits
+
+Build the CLI in Release mode in two checkouts, one baseline and one candidate. With
+Python 3, Git and .NET 8 available, run this command from the candidate's backend:
+
+```sh
+python3 bench/compare_patch_scaling.py /path/to/baseline/reposcope.dll /path/to/candidate/reposcope.dll
+```
+
+The benchmark creates disposable local repositories, alternates fresh CLI processes,
+compares the complete JSON byte for byte, and prints median end-to-end wall time.
+It checks multi-file root commits and mixed histories (a rename, deletion, binary
+entry, a two-parent merge and an empty commit). Use `--sizes 32 128 256 --trials 3`
+to change the fixture sizes and repeat count. Results include process startup and
+are not a CI timing threshold.

@@ -94,27 +94,19 @@ public sealed class RepoAnalyzer : IRepoAnalyzer
 
     private static List<FileChangeInfo> ExtractFileChanges(Repository repo, Commit commit)
     {
-        var fileChanges = new List<FileChangeInfo>();
-
-        // Compare with first parent (or empty tree if this is the first commit)
+        // A Patch already contains the changed paths and their individual line counts.
+        // Compute it once for this first-parent comparison, including root commits.
         var parent = commit.Parents.FirstOrDefault();
-        var changes = parent != null
-            ? repo.Diff.Compare<TreeChanges>(parent.Tree, commit.Tree)
-            : repo.Diff.Compare<TreeChanges>(null, commit.Tree);
-
-        foreach (var change in changes)
+        using var patch = repo.Diff.Compare<Patch>(parent?.Tree, commit.Tree);
+        var fileChanges = new List<FileChangeInfo>();
+        foreach (var entry in patch)
         {
-            var patch = repo.Diff.Compare<Patch>(parent?.Tree, commit.Tree);
-            var filePatch = patch[change.Path];
-
-            var fileChange = new FileChangeInfo
+            fileChanges.Add(new FileChangeInfo
             {
-                Path = change.Path,
-                LinesAdded = filePatch?.LinesAdded ?? 0,
-                LinesDeleted = filePatch?.LinesDeleted ?? 0
-            };
-
-            fileChanges.Add(fileChange);
+                Path = entry.Path,
+                LinesAdded = entry.LinesAdded,
+                LinesDeleted = entry.LinesDeleted
+            });
         }
 
         return fileChanges;
