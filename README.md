@@ -95,10 +95,10 @@ reposcope analyze <path> [options]
 ```
 
 **Options:**
-- `--branch <name>` - Branch to analyze (default: HEAD)
+- `--branch <name>` - Branch to analyze (default: HEAD). The report’s `headCommitId` is the selected branch tip even when filters exclude it. A repository without a first commit reports an error rather than an invented SHA.
 - `--since <date>` - Only include commits after this date (ISO 8601 format)
 - `--until <date>` - Only include commits before this date (ISO 8601 format)
-- `--max-commits <n>` - Maximum number of commits to analyze
+- `--max-commits <n>` - Limit to the newest matching commits in the selected branch history (children precede ancestors, commit time orders the walk, and date filters use author time)
 - `--out <file>` - Output file path (default: stdout)
 
 ### `summary`

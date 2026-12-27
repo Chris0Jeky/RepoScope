@@ -40,7 +40,7 @@ dotnet run --project src/RepoScope.Cli/RepoScope.Cli.csproj -- report [path] --o
 # --branch <name>          Branch to analyze (default: HEAD)
 # --since <date>           Only commits after this date (ISO 8601)
 # --until <date>           Only commits before this date (ISO 8601)
-# --max-commits <n>        Maximum number of commits to analyze
+# --max-commits <n>        Limit to the newest matching commits in the selected branch history
 ```
 
 ## Architecture

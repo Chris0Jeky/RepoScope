@@ -34,7 +34,7 @@ public static class ReportCommand
 
         var maxCommitsOpt = new Option<int?>(
             "--max-commits",
-            description: "Maximum number of commits to analyze");
+            description: "Limit to the newest matching commits in the selected branch history");
 
         var outputOpt = new Option<string>(
             "--out",

@@ -34,7 +34,7 @@ public static class SummaryCommand
 
         var maxCommitsOpt = new Option<int?>(
             "--max-commits",
-            description: "Maximum number of commits to analyze");
+            description: "Limit to the newest matching commits in the selected branch history");
 
         command.AddArgument(pathArg);
         command.AddOption(branchOpt);
