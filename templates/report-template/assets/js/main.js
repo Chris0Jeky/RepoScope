@@ -206,10 +206,18 @@ function renderCommitsByDirectory(data) {
     });
 }
 
+// Build off-DOM and swap once. A large repository can have more rows than a
+// JavaScript engine accepts as positional arguments to replaceChildren().
+function replaceTableRows(tbody, entries, renderRow) {
+    const fragment = document.createDocumentFragment();
+    for (const entry of entries) fragment.appendChild(renderRow(entry));
+    tbody.replaceChildren(fragment);
+}
+
 function renderAuthorsTable(data, totalCommits) {
     const tbody = document.querySelector('#authors-table tbody');
 
-    tbody.replaceChildren(...data.map(author => {
+    replaceTableRows(tbody, data, author => {
         const percentage = ((author.commitCount / totalCommits) * 100).toFixed(1);
         return row([
             [author.authorName],
@@ -217,20 +225,20 @@ function renderAuthorsTable(data, totalCommits) {
             [author.commitCount, 'number'],
             [`${percentage}%`, 'number percentage']
         ]);
-    }));
+    });
 }
 
 function renderDirectoriesTable(data, totalCommits) {
     const tbody = document.querySelector('#directories-table tbody');
 
-    tbody.replaceChildren(...data.map(dir => {
+    replaceTableRows(tbody, data, dir => {
         const percentage = ((dir.commitCount / totalCommits) * 100).toFixed(1);
         return row([
             [dir.directoryPath],
             [dir.commitCount, 'number'],
             [`${percentage}%`, 'number percentage']
         ]);
-    }));
+    });
 }
 
 function renderCodeChurnOverTime(data) {
