@@ -5,27 +5,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
-import { Chart, registerables } from 'chart.js'
+import { useChartCanvas } from '../charts/useChartCanvas';
 import type { CodeChurnByDay } from '../types/metrics'
-
-Chart.register(...registerables)
 
 const props = defineProps<{
   data: readonly CodeChurnByDay[]
 }>()
 
-const chartCanvas = ref<HTMLCanvasElement | null>(null)
-let chartInstance: Chart | null = null
-
-const createChart = () => {
-  if (!chartCanvas.value || !props.data.length) return
-
-  if (chartInstance) {
-    chartInstance.destroy()
-  }
-
-  chartInstance = new Chart(chartCanvas.value, {
+const chartCanvas = useChartCanvas<'bar'>(() => {
+  if (!props.data.length) return null;
+  return {
     type: 'bar',
     data: {
       labels: props.data.map(d => d.day),
@@ -87,16 +76,8 @@ const createChart = () => {
         }
       }
     }
-  })
-}
-
-onMounted(() => {
-  createChart()
-})
-
-watch(() => props.data, () => {
-  createChart()
-}, { deep: true })
+  };
+});
 </script>
 
 <style scoped>

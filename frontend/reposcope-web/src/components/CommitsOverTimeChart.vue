@@ -1,20 +1,13 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
-import { Chart, registerables } from 'chart.js';
+import { useChartCanvas } from '../charts/useChartCanvas';
 import type { CommitsByDay } from '../types/metrics';
-
-Chart.register(...registerables);
 
 const props = defineProps<{
   data: readonly CommitsByDay[];
 }>();
 
-const chartCanvas = ref<HTMLCanvasElement | null>(null);
-
-onMounted(() => {
-  if (!chartCanvas.value) return;
-
-  new Chart(chartCanvas.value, {
+const chartCanvas = useChartCanvas<'line'>(() => {
+  return {
     type: 'line',
     data: {
       labels: props.data.map(d => d.day),
@@ -48,7 +41,7 @@ onMounted(() => {
         }
       }
     }
-  });
+  };
 });
 </script>
 

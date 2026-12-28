@@ -1,22 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
-import { Chart, registerables } from 'chart.js';
+import { useChartCanvas } from '../charts/useChartCanvas';
 import type { CommitsByAuthor } from '../types/metrics';
-
-Chart.register(...registerables);
 
 const props = defineProps<{
   data: readonly CommitsByAuthor[];
 }>();
 
-const chartCanvas = ref<HTMLCanvasElement | null>(null);
-
-onMounted(() => {
-  if (!chartCanvas.value) return;
-
+const chartCanvas = useChartCanvas<'bar'>(() => {
   const top10 = props.data.slice(0, 10);
-
-  new Chart(chartCanvas.value, {
+  return {
     type: 'bar',
     data: {
       labels: top10.map(d => d.authorName),
@@ -52,7 +44,7 @@ onMounted(() => {
         }
       }
     }
-  });
+  };
 });
 </script>
 

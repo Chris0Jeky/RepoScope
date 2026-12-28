@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>RepoScope chart lifecycle regression</title>
+<div id="fixture"></div><output id="result">Running</output>
+<script type="module">
+import { createApp, h, nextTick, reactive } from 'vue';
+import { Chart } from 'chart.js';
+import OverTime from '../src/components/CommitsOverTimeChart.vue';
+import Contributors from '../src/components/CommitsByAuthorChart.vue';
+import Directories from '../src/components/CommitsByDirectoryChart.vue';
+import Churn from '../src/components/CodeChurnChart.vue';
+
+const result = document.getElementById('result');
+async function verify() {
+  Chart.defaults.animation = false;
+  const components = [OverTime, Contributors, Directories, Churn];
+  const record = (key) => ({
+    day: key, commitCount: 2, authorName: key, authorEmail: key + '@example.test',
+    directoryPath: key, linesAdded: 6, linesDeleted: 3
+  });
+  const data = reactive({ rows: [record('first')] });
+  const app = createApp({render: () => h('div', components.map(C => h(C, {data: data.rows})))});
+  app.mount('#fixture');
+  const canvases = [...document.querySelectorAll('#fixture canvas')];
+  const charts = () => canvases.map(canvas => Chart.getChart(canvas));
+  const expect = (condition, reason) => { if (!condition) throw Error(reason); };
+  const first = charts();
+  expect(first.length === 4 && first.every(c => c?.data.labels[0] === 'first'), 'four real chart instances');
+  expect(first[3].data.datasets[1].data[0] === -3, 'signed churn');
+  data.rows = [record('second')];
+  await nextTick();
+  const second = charts();
+  expect(second.every(c => c?.data.labels[0] === 'second'), 'replace all four series');
+  expect(first.every(c => !c.canvas), 'dispose every replaced chart');
+  data.rows[0].commitCount = 9;
+  await nextTick();
+  expect(charts().slice(0, 3).every(c => c.data.datasets[0].data[0] === 9), 'react to edits in place');
+  data.rows = [];
+  await nextTick();
+  expect(charts()[3] === undefined, 'clear empty churn series');
+  app.unmount();
+  expect(canvases.every(canvas => !Chart.getChart(canvas)), 'no chart retained after unmount');
+  result.textContent = 'PASS';
+}
+verify().catch(error => {
+  result.textContent = 'FAIL: ' + error.message;
+  throw error;
+});
+</script>
