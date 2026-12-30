@@ -67,3 +67,8 @@ The dashboard will automatically load and visualize the metrics.
 
 To customize the charts, edit the chart components in `src/components/`.
 Each chart is a self-contained Vue component with Chart.js configuration.
+
+To check chart lifecycle changes locally, run `npm run dev` and open
+`/tests/chart-lifecycle.html`. The page uses synthetic data and should show
+**PASS** after checking mount, replacement, in-place edits, empty data and
+unmount against the four real Chart.js components. It is not part of the production build.
